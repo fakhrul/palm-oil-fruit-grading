@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quality Records - Palm Oil Vision</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .container {
+            max-width: 1400px;
+        }
+        .data-table {
+            background-color: #ffffff;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+        }
+        th, td {
+            padding: 1rem;
+            text-align: left;
+        }
+        thead {
+            background-color: #f9fafb;
+        }
+        tbody tr:nth-child(odd) {
+            background-color: #fefefe;
+        }
+        tbody tr:nth-child(even) {
+            background-color: #fafafa;
+        }
+        .badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        .badge-success {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        .badge-warning {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+        .badge-danger {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+        .badge-processing {
+            background-color: #dbeafe;
+            color: #1e40af;
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- Header -->
+    <header class="bg-white rounded-lg shadow-sm mb-6 px-6 py-4 flex justify-between items-center">
+        <div class="flex items-center space-x-4">
+            <a href="/" class="text-indigo-600 hover:text-indigo-700">
+                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </a>
+            <h1 class="text-2xl font-bold text-gray-800">Quality Records</h1>
+        </div>
+        <div class="flex items-center space-x-4">
+            <a href="/" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
+                Back to Dashboard
+            </a>
+        </div>
+    </header>
+
+    <main class="container mx-auto">
+        <!-- Detailed Records Table -->
+        <section class="data-table">
+            <div class="p-6">
+                <h2 class="text-xl font-semibold mb-4">Detailed Quality Records</h2>
+                <div class="flex flex-col sm:flex-row items-center space-y-4 sm:space-y-0 sm:space-x-4 mb-6">
+                    <input type="text" id="search-input" placeholder="Search by Task Name..." class="flex-grow p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="date" id="date-filter" class="p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button onclick="searchRecords()" class="px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">Search</button>
+                    <button onclick="resetSearch()" class="px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2">Reset</button>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">ID</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Session Name</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Start DateTime</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">End DateTime</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Total Fruits</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Empty</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Underripe</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Abnormal</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Ripe</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Unripe</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Overripe</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Overall Status</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Status</th>
+                            <th class="py-3 px-4 text-xs font-semibold uppercase text-gray-500">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="records-table-body">
+                        <!-- Records will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Load records on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadAllRecords();
+        });
+
+        async function loadAllRecords(search = '', date = '') {
+            try {
+                const params = new URLSearchParams();
+                if (search) params.append('search', search);
+                if (date) params.append('date', date);
+
+                const response = await fetch(`/api/all_records?${params}`);
+                const records = await response.json();
+
+                const tbody = document.getElementById('records-table-body');
+                tbody.innerHTML = '';
+
+                records.forEach(record => {
+                    const tr = document.createElement('tr');
+
+                    // Status badge
+                    let statusBadge = '';
+                    if (record.status === 'completed') {
+                        statusBadge = '<span class="badge badge-success">Completed</span>';
+                    } else if (record.status === 'processing') {
+                        statusBadge = '<span class="badge badge-warning">Processing</span>';
+                    } else {
+                        statusBadge = '<span class="badge badge-processing">Active</span>';
+                    }
+
+                    // Overall status badge with color
+                    const overallStatusColor = record.status_color === 'green' ? 'text-green-600 bg-green-100' :
+                                             record.status_color === 'orange' ? 'text-orange-600 bg-orange-100' :
+                                             'text-red-600 bg-red-100';
+
+                    const overallStatusBadge = `<span class="px-2 py-1 rounded-full text-xs font-medium ${overallStatusColor}">
+                        ${record.overall_status} ${record.overall_percentage}%
+                    </span>`;
+
+                    // Format datetimes
+                    const formatDateTime = (datetime) => {
+                        if (datetime === 'N/A' || !datetime) return 'N/A';
+                        try {
+                            return new Date(datetime).toLocaleString();
+                        } catch {
+                            return datetime;
+                        }
+                    };
+
+                    tr.innerHTML = `
+                        <td class="px-4 py-3 whitespace-nowrap text-sm font-medium">${record.id}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm">${record.task_name}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-xs">${formatDateTime(record.start_datetime)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-xs">${formatDateTime(record.end_datetime)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm font-medium">${record.total_fruits}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${record.empty_bunches}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-orange-600">${record.underripe}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-purple-600">${record.abnormal_bunches}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-green-600">${record.ripe}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-yellow-600">${record.unripe}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-red-600">${record.overripe}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">${overallStatusBadge}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">${statusBadge}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            <div class="flex space-x-2">
+                                <button onclick="viewRecord(${record.id})" class="text-indigo-600 hover:underline text-sm">View</button>
+                                <button onclick="deleteRecord(${record.id})" class="text-red-600 hover:underline text-sm">Delete</button>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                console.error('Error loading records:', error);
+                showNotification('Error loading records', 'error');
+            }
+        }
+
+        async function deleteRecord(recordId) {
+            if (!confirm('Are you sure you want to delete this record? This action cannot be undone.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/delete_record/${recordId}`, {
+                    method: 'DELETE'
+                });
+
+                const result = await response.json();
+                if (result.status === 'success') {
+                    showNotification('Record deleted successfully', 'success');
+                    loadAllRecords(); // Reload the table
+                } else {
+                    showNotification(result.message || 'Failed to delete record', 'error');
+                }
+            } catch (error) {
+                console.error('Error deleting record:', error);
+                showNotification('Error deleting record', 'error');
+            }
+        }
+
+        function viewRecord(recordId) {
+            // For now, just show an alert. You can implement a modal or redirect to a detail page
+            alert(`View details for record ID: ${recordId}`);
+            // TODO: Implement detailed view functionality
+        }
+
+        function showNotification(message, type) {
+            const notificationDiv = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-green-500' : 'bg-red-500';
+
+            notificationDiv.className = `fixed top-4 right-4 ${bgColor} text-white p-4 rounded-lg shadow-lg z-50`;
+            notificationDiv.innerHTML = `
+                <div class="flex items-center">
+                    <span>${message}</span>
+                    <button onclick="this.parentElement.parentElement.remove()" class="ml-2 text-white hover:text-gray-200">×</button>
+                </div>
+            `;
+            document.body.appendChild(notificationDiv);
+
+            // Auto remove after 3 seconds
+            setTimeout(() => {
+                if (notificationDiv.parentElement) {
+                    notificationDiv.remove();
+                }
+            }, 3000);
+        }
+
+        function searchRecords() {
+            const search = document.getElementById('search-input').value;
+            const date = document.getElementById('date-filter').value;
+            loadAllRecords(search, date);
+        }
+
+        function resetSearch() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('date-filter').value = '';
+            loadAllRecords();
+        }
+    </script>
+
+</body>
+</html>

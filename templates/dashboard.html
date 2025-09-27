@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Palm Oil Vision Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.socket.io/4.5.0/socket.io.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .container {
+            max-width: 1400px;
+        }
+        .card {
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.05);
+            padding: 1rem;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        .data-table {
+            background-color: #ffffff;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+        }
+        th, td {
+            padding: 1rem;
+            text-align: left;
+        }
+        thead {
+            background-color: #f9fafb;
+        }
+        tbody tr:nth-child(odd) {
+            background-color: #fefefe;
+        }
+        tbody tr:nth-child(even) {
+            background-color: #fafafa;
+        }
+        .badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        .badge-success {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        .badge-warning {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+        .badge-danger {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+        .badge-processing {
+            background-color: #dbeafe;
+            color: #1e40af;
+        }
+        .video-container {
+            position: relative;
+            background: #000;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            min-height: 400px;
+            max-height: 80vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .video-stream {
+            width: 100%;
+            height: auto;
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            display: none;
+            margin: 0 auto;
+        }
+        .loading-spinner {
+            display: inline-block;
+            width: 1rem;
+            height: 1rem;
+            border: 2px solid #f3f4f6;
+            border-top: 2px solid #3b82f6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .session-controls {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #2563eb;
+        }
+        .btn-success {
+            background-color: #10b981;
+            color: white;
+        }
+        .btn-success:hover {
+            background-color: #059669;
+        }
+        .btn-danger {
+            background-color: #ef4444;
+            color: white;
+        }
+        .btn-danger:hover {
+            background-color: #dc2626;
+        }
+        .btn-secondary {
+            background-color: #6b7280;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #4b5563;
+        }
+        .session-info {
+            background-color: #f3f4f6;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- Compact Top Navigation -->
+    <header class="bg-white rounded-lg shadow-sm mb-4 px-4 py-2 flex justify-between items-center">
+        <div class="flex items-center space-x-2">
+            <svg class="h-5 w-5 text-indigo-600" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+            </svg>
+            <h1 class="text-lg font-bold text-gray-800">Palm Oil Vision</h1>
+        </div>
+        <div class="flex items-center space-x-2">
+            <span class="text-sm text-gray-600">Admin</span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>
+            </svg>
+        </div>
+    </header>
+
+    <main class="container mx-auto">
+        <!-- Compact Statistics Panel -->
+        <section class="mb-4">
+            <!-- Total Fruits - Compact -->
+            <div class="mb-3">
+                <div class="card bg-gradient-to-r from-blue-500 to-blue-600 text-white py-3">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-xs font-medium text-blue-100">Total Fruits</p>
+                            <p id="total-fruits" class="text-2xl font-bold">0</p>
+                        </div>
+                        <div class="text-xs text-blue-200">Current session</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6 Category Grid - Compact -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                <!-- Empty Bunches Card -->
+                <div class="card py-2">
+                    <p class="text-xs font-medium text-gray-500">Empty Bunches</p>
+                    <p id="empty-bunches" class="text-lg font-bold text-gray-600">0</p>
+                    <p class="text-xs text-gray-400"><span id="empty-bunches-percentage">0%</span></p>
+                </div>
+
+                <!-- Underripe Card -->
+                <div class="card py-2">
+                    <p class="text-xs font-medium text-gray-500">Underripe</p>
+                    <p id="underripe" class="text-lg font-bold text-orange-600">0</p>
+                    <p class="text-xs text-gray-400"><span id="underripe-percentage">0%</span></p>
+                </div>
+
+                <!-- Abnormal Bunches Card -->
+                <div class="card py-2">
+                    <p class="text-xs font-medium text-gray-500">Abnormal</p>
+                    <p id="abnormal-bunches" class="text-lg font-bold text-purple-600">0</p>
+                    <p class="text-xs text-gray-400"><span id="abnormal-bunches-percentage">0%</span></p>
+                </div>
+
+                <!-- Ripe Card -->
+                <div class="card py-2">
+                    <p class="text-xs font-medium text-gray-500">Ripe</p>
+                    <p id="ripe" class="text-lg font-bold text-green-600">0</p>
+                    <p class="text-xs text-gray-400"><span id="ripe-percentage">0%</span></p>
+                </div>
+
+                <!-- Unripe Card -->
+                <div class="card py-2">
+                    <p class="text-xs font-medium text-gray-500">Unripe</p>
+                    <p id="unripe" class="text-lg font-bold text-yellow-600">0</p>
+                    <p class="text-xs text-gray-400"><span id="unripe-percentage">0%</span></p>
+                </div>
+
+                <!-- Overripe Card -->
+                <div class="card py-2">
+                    <p class="text-xs font-medium text-gray-500">Overripe</p>
+                    <p id="overripe" class="text-lg font-bold text-red-600">0</p>
+                    <p class="text-xs text-gray-400"><span id="overripe-percentage">0%</span></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Content Area - Optimized for Demo -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+            <!-- Live Feed Card - Takes 2/3 of space -->
+            <div class="card lg:col-span-2">
+                <h2 class="text-lg font-semibold mb-3">AI Analysis Feed</h2>
+
+                <!-- Grouped Controls -->
+                <div class="flex flex-wrap gap-2 mb-3">
+                    <!-- Model Selection Group -->
+                    <div class="flex gap-1 border-r border-gray-200 pr-2">
+                        <select id="model-selector" class="form-select text-sm px-2 py-1 border border-gray-300 rounded"
+                                style="min-width: 200px;" onchange="updateModelInfo()">
+                            <option value="">Loading models...</option>
+                        </select>
+                        <button id="model-info-btn" class="btn btn-info text-sm px-2 py-1" onclick="showModelInfo()"
+                                title="Show model details" style="min-width: 30px;">Info</button>
+                    </div>
+
+                    <!-- Session Controls Group -->
+                    <div class="flex gap-1 border-r border-gray-200 pr-2">
+                        <button id="start-session-btn" class="btn btn-primary text-sm px-3 py-1" onclick="startSession()">
+                            <span id="start-session-text">New Session</span>
+                            <span id="start-session-spinner" class="loading-spinner" style="display: none;"></span>
+                        </button>
+                        <button id="stop-session-btn" class="btn btn-secondary text-sm px-3 py-1" onclick="stopSession()" disabled>
+                            End Session
+                        </button>
+                    </div>
+
+                    <!-- Camera/Upload Controls Group -->
+                    <div class="flex gap-1">
+                        <button id="start-camera-btn" class="btn btn-success text-sm px-3 py-1" onclick="startCamera()" disabled>
+                            <span id="start-camera-text">Start Camera</span>
+                            <span id="start-camera-spinner" class="loading-spinner" style="display: none;"></span>
+                        </button>
+                        <button id="stop-camera-btn" class="btn btn-danger text-sm px-3 py-1" onclick="stopCamera()" disabled>
+                            Stop Camera
+                        </button>
+                        <input type="file" id="video-upload" accept="video/*" onchange="uploadVideo()" style="display: none;">
+                        <button id="upload-video-btn" class="btn btn-secondary text-sm px-3 py-1" onclick="document.getElementById('video-upload').click()" disabled>
+                            <span id="upload-video-text">Upload Video</span>
+                            <span id="upload-video-spinner" class="loading-spinner" style="display: none;"></span>
+                        </button>
+                        <input type="file" id="image-upload" accept="image/*" onchange="uploadImage()" style="display: none;">
+                        <button id="upload-image-btn" class="btn btn-secondary text-sm px-3 py-1" onclick="document.getElementById('image-upload').click()" disabled>
+                            <span id="upload-image-text">Upload Image</span>
+                            <span id="upload-image-spinner" class="loading-spinner" style="display: none;"></span>
+                        </button>
+                    </div>
+
+                    <!-- Video Control Buttons (hidden by default) -->
+                    <div id="video-controls" class="flex gap-1 border-l border-gray-200 pl-2" style="display: none;">
+                        <button id="pause-video-btn" class="btn btn-warning text-sm px-3 py-1" onclick="pauseVideo()">
+                            Pause Video
+                        </button>
+                        <button id="resume-video-btn" class="btn btn-success text-sm px-3 py-1" onclick="resumeVideo()" style="display: none;">
+                            Resume Video
+                        </button>
+                        <button id="stop-video-btn" class="btn btn-danger text-sm px-3 py-1" onclick="stopVideo()">
+                            Stop Video
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Session Info -->
+                <div id="session-info" class="bg-gray-50 p-2 rounded text-xs mb-2" style="display: none;">
+                    <div id="session-details"></div>
+                </div>
+
+                <!-- Processing Progress -->
+                <div id="processing-progress" class="mb-2" style="display: none;">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-xs font-medium text-gray-700" id="progress-text">Processing...</span>
+                        <span class="text-xs text-gray-500" id="progress-percentage">0%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-1">
+                        <div id="progress-bar" class="bg-indigo-600 h-1 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Compact Video Container -->
+                <div class="video-container relative w-full bg-gray-200 rounded-lg flex items-center justify-center">
+                    <img id="video-stream" class="video-stream" style="display: none;" />
+                    <div id="video-placeholder" class="absolute inset-0 z-10 bg-white bg-opacity-75 flex items-center justify-center text-center p-4">
+                        <div>
+                            <div class="loading-spinner mx-auto mb-2" id="loading-spinner" style="display: none;"></div>
+                            <p class="text-gray-800 text-sm font-medium" id="video-status">
+                                Start a session to begin AI analysis
+                            </p>
+                        </div>
+                    </div>
+                    <!-- Real-time detection info overlay -->
+                    <div id="detection-overlay" class="absolute top-2 left-2 bg-black bg-opacity-50 text-white p-1 rounded text-xs" style="display: none;">
+                        <div>Current Frame: <span id="detection-count">0</span> objects</div>
+                        <div>Total Unique: <span id="unique-count">0</span> objects</div>
+                        <div>Active Tracks: <span id="active-tracks">0</span></div>
+                        <div>FPS: <span id="fps-counter">0</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Statistics Panel for Demo -->
+            <div class="card">
+                <h2 class="text-lg font-semibold mb-3 text-indigo-600">Live Detection Stats</h2>
+
+                <!-- Current Detection Counter -->
+                <div class="mb-4 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-500">
+                    <div class="text-sm text-blue-600 font-medium">Current Frame</div>
+                    <div class="text-2xl font-bold text-blue-800" id="demo-current-count">0</div>
+                    <div class="text-xs text-blue-500">objects detected</div>
+                </div>
+
+                <!-- Total Unique Counter -->
+                <div class="mb-4 p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
+                    <div class="text-sm text-green-600 font-medium">Total Unique</div>
+                    <div class="text-2xl font-bold text-green-800" id="demo-unique-count">0</div>
+                    <div class="text-xs text-green-500">objects tracked</div>
+                </div>
+
+                <!-- Active Tracking Counter -->
+                <div class="mb-4 p-3 bg-purple-50 rounded-lg border-l-4 border-purple-500">
+                    <div class="text-sm text-purple-600 font-medium">Active Tracks</div>
+                    <div class="text-2xl font-bold text-purple-800" id="demo-active-count">0</div>
+                    <div class="text-xs text-purple-500">currently tracking</div>
+                </div>
+
+                <!-- Session Info -->
+                <div class="p-3 bg-gray-50 rounded-lg">
+                    <div class="text-sm font-medium text-gray-600 mb-1">Session Status</div>
+                    <div class="text-sm" id="demo-session-status">Ready to start</div>
+                    <div class="text-xs text-gray-500 mt-1" id="demo-model-info">No model selected</div>
+                </div>
+            </div>
+
+            <!-- Recent Sessions (Compact) -->
+            <div class="card">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="text-md font-medium">Recent Sessions</h3>
+                    <a href="/records" class="text-xs text-indigo-600 hover:underline">View All</a>
+                </div>
+                <ul id="recent-records" class="space-y-1 text-sm">
+                    <!-- Recent records will be populated here -->
+                </ul>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // WebSocket connection with better configuration
+        const socket = io({
+            transports: ['websocket', 'polling'],
+            upgrade: true,
+            rememberUpgrade: true,
+            timeout: 20000,
+            forceNew: false,
+            reconnection: true,
+            reconnectionDelay: 1000,
+            reconnectionAttempts: 5,
+            maxHttpBufferSize: 1e8 // 100MB for large frames
+        });
+
+        // Global variables
+        let currentSession = null;
+        let cameraActive = false;
+        let videoProcessing = false;
+        let videoPaused = false;
+        let lastFrameTime = 0;
+        let frameCount = 0;
+
+        // Model management variables
+        let availableModels = [];
+        let selectedModel = null;
+        let framePollingInterval = null;
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', function() {
+            loadRecentRecords();
+            loadAllRecords();
+            updateStats();
+            loadAvailableModels(); // Load model selection
+        });
+
+        // WebSocket events
+        socket.on('connect', function() {
+            console.log('Connected to server, socket ID:', socket.id);
+            updateVideoStatus('Connected to server');
+        });
+
+        socket.on('disconnect', function(reason) {
+            console.log('Disconnected from server, reason:', reason);
+            updateVideoStatus(`Disconnected: ${reason}`);
+        });
+
+        socket.on('connect_error', function(error) {
+            console.error('Connection error:', error);
+            updateVideoStatus('Connection error');
+        });
+
+        socket.on('reconnect', function(attemptNumber) {
+            console.log('Reconnected after', attemptNumber, 'attempts');
+            updateVideoStatus('Reconnected to server');
+        });
+
+        socket.on('video_started', function(data) {
+            console.log('✅ Video started event received:', data);
+            updateVideoStatus(data.message);
+        });
+
+        socket.on('connection_test', function(data) {
+            console.log('🔗 Connection test received:', data);
+        });
+
+        socket.on('test_event', function(data) {
+            console.log('🧪 TEST EVENT RECEIVED:', data);
+            updateVideoStatus('Test event received: ' + data.message);
+        });
+
+        // Debug: Listen for any events
+        const originalEmit = socket.emit;
+        socket.emit = function() {
+            console.log('Emitting event:', arguments[0], 'with data:', arguments[1]);
+            return originalEmit.apply(socket, arguments);
+        };
+
+        // Debug: Log all incoming events
+        socket.onAny((eventName, ...args) => {
+            console.log('📡 Received socket event:', eventName, 'Data:', args);
+        });
+
+        // Test listener for frame_update event
+        socket.on('frame_update', function(data) {
+            console.log('=== FRAME_UPDATE EVENT RECEIVED ===');
+            console.log('Event data:', data);
+        });
+
+        socket.on('video_frame', function(data) {
+            console.log('=== VIDEO_FRAME EVENT RECEIVED ===');
+            console.log('Event data keys:', Object.keys(data));
+            console.log('Frame data present:', !!data.frame);
+            console.log('Frame data length:', data.frame ? data.frame.length : 0);
+            console.log('Detections:', data.detections ? data.detections.length : 0);
+
+            const videoStream = document.getElementById('video-stream');
+            const placeholder = document.getElementById('video-placeholder');
+            const detectionOverlay = document.getElementById('detection-overlay');
+
+            if (data.frame) {
+                console.log('Processing frame data...');
+
+                // Create a new image to test if the base64 data is valid
+                const testImg = new Image();
+                testImg.onload = function() {
+                    console.log('✅ Frame image loaded successfully');
+                    // Set the image source
+                    videoStream.src = 'data:image/jpeg;base64,' + data.frame;
+
+                    // Ensure video stream is visible and placeholder is hidden
+                    videoStream.style.display = 'block';
+                    placeholder.style.display = 'none';
+                    detectionOverlay.style.display = 'block';
+
+                    console.log('✅ Video stream should now be visible');
+                    console.log('Stream display:', videoStream.style.display);
+                    console.log('Placeholder display:', placeholder.style.display);
+                };
+
+                testImg.onerror = function() {
+                    console.error('❌ Failed to load frame data as image');
+                };
+
+                testImg.src = 'data:image/jpeg;base64,' + data.frame;
+
+                // Update FPS counter
+                const currentTime = Date.now();
+                if (lastFrameTime > 0) {
+                    const fps = Math.round(1000 / (currentTime - lastFrameTime));
+                    document.getElementById('fps-counter').textContent = fps;
+                }
+                lastFrameTime = currentTime;
+                frameCount++;
+            } else {
+                console.warn('❌ No frame data in received message');
+            }
+
+            // Update detection count
+            if (data.detections) {
+                document.getElementById('detection-count').textContent = data.detections.length;
+            }
+
+            // Update statistics if provided
+            if (data.stats) {
+                updateStatsDisplay(data.stats);
+            }
+
+            // Update tracking statistics if provided
+            if (data.tracking_stats) {
+                updateTrackingDisplay(data.tracking_stats);
+            }
+
+            // Update video progress if available
+            if (data.video_progress) {
+                updateVideoProgress(data.video_progress);
+            }
+        });
+
+        socket.on('video_completed', function(data) {
+            updateVideoStatus('Video processing completed');
+            hideProgress();
+            updateStatsDisplay(data.final_stats);
+            hideVideoControls();
+            videoProcessing = false;
+            videoPaused = false;
+
+            // Stop polling when video completes
+            stopFramePolling();
+        });
+
+        socket.on('video_stopped', function(data) {
+            updateVideoStatus('Video processing stopped');
+            hideProgress();
+            updateStatsDisplay(data.final_stats);
+            hideVideoControls();
+            videoProcessing = false;
+            videoPaused = false;
+
+            // Stop polling when video stops
+            stopFramePolling();
+        });
+
+        socket.on('video_paused', function(data) {
+            updateVideoStatus('Video processing paused');
+            videoPaused = true;
+            updateVideoControlsUI();
+        });
+
+        socket.on('camera_error', function(data) {
+            updateVideoStatus(`Camera Error: ${data.message}`);
+            showError('Failed to access camera. Please check camera permissions.');
+        });
+
+        socket.on('video_error', function(data) {
+            updateVideoStatus(`Video Error: ${data.message}`);
+            showError('Failed to process video file.');
+            hideVideoControls();
+            videoProcessing = false;
+        });
+
+        socket.on('stats_update', function(data) {
+            updateStatsDisplay(data);
+        });
+
+        // Session management
+        async function startSession() {
+            try {
+                // Get selected model
+                const modelSelector = document.getElementById('model-selector');
+                const selectedModel = modelSelector.value;
+
+                console.log('[MODEL] Starting session with model:', selectedModel || 'default');
+
+                // Prepare request body
+                const requestBody = {};
+                if (selectedModel && selectedModel !== '') {
+                    requestBody.model = selectedModel;
+                }
+
+                const response = await fetch('/api/start_session', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+
+                const result = await response.json();
+                if (result.status === 'success') {
+                    currentSession = {
+                        id: result.session_id,
+                        name: result.session_name,
+                        model_info: result.model_info
+                    };
+
+                    updateSessionUI(true);
+
+                    // Update session info with model information
+                    const modelInfo = result.model_info;
+                    let sessionInfoText = `Active Session: ${result.session_name} (ID: ${result.session_id})`;
+                    if (modelInfo && modelInfo.model_name !== 'default') {
+                        sessionInfoText += ` | Model: ${modelInfo.model_name}`;
+                    }
+                    updateSessionInfo(sessionInfoText);
+
+                    updateVideoStatus('Session started. Ready to begin camera capture.');
+                    console.log('[MODEL] Session started successfully with model info:', modelInfo);
+                } else {
+                    alert('Failed to start session: ' + (result.message || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Error starting session:', error);
+                alert('Error starting session');
+            }
+        }
+
+        async function stopSession() {
+            if (!currentSession) return;
+
+            try {
+                const response = await fetch('/api/stop_session', { method: 'POST' });
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    currentSession = null;
+                    cameraActive = false;
+                    updateSessionUI(false);
+                    updateSessionInfo('');
+                    updateVideoStatus('Session ended. Start a new session to continue.');
+
+                    // Hide video stream
+                    document.getElementById('video-stream').style.display = 'none';
+                    document.getElementById('video-placeholder').style.display = 'flex';
+
+                    // Reload records
+                    loadRecentRecords();
+                    loadAllRecords();
+                }
+            } catch (error) {
+                console.error('Error stopping session:', error);
+            }
+        }
+
+        async function startCamera() {
+            if (!currentSession) {
+                showError('Please start a session first');
+                return;
+            }
+
+            try {
+                showButtonLoading('start-camera', true);
+                updateVideoStatus('Starting camera...');
+
+                const response = await fetch('/api/camera/start', { method: 'POST' });
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    cameraActive = true;
+                    updateCameraUI(true);
+                    updateVideoStatus('Camera active - AI analysis in progress');
+                    resetFrameCounter();
+
+                    // Start polling for camera frames
+                    startFramePolling();
+                } else {
+                    showError('Failed to start camera');
+                }
+            } catch (error) {
+                console.error('Error starting camera:', error);
+                showError('Error starting camera');
+            } finally {
+                showButtonLoading('start-camera', false);
+            }
+        }
+
+        async function stopCamera() {
+            try {
+                const response = await fetch('/api/camera/stop', { method: 'POST' });
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    cameraActive = false;
+                    updateCameraUI(false);
+                    updateVideoStatus('Camera stopped');
+
+                    // Stop polling for frames
+                    stopFramePolling();
+
+                    // Hide video stream
+                    document.getElementById('video-stream').style.display = 'none';
+                    document.getElementById('video-placeholder').style.display = 'flex';
+                }
+            } catch (error) {
+                console.error('Error stopping camera:', error);
+            }
+        }
+
+        async function uploadVideo() {
+            const fileInput = document.getElementById('video-upload');
+            const file = fileInput.files[0];
+
+            if (!file) return;
+
+            if (!currentSession) {
+                showError('Please start a session first');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('video', file);
+
+            try {
+                showButtonLoading('upload-video', true);
+                updateVideoStatus('Uploading video...');
+                showProgress('Uploading video file...');
+
+                const response = await fetch('/api/upload_video', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                if (result.status === 'success') {
+                    console.log('Video upload successful, starting processing:', result.filename);
+                    updateVideoStatus(`Processing video: ${result.filename}`);
+                    showProgress('Processing video frames...');
+                    showVideoControls();
+                    videoProcessing = true;
+                    videoPaused = false;
+                    resetFrameCounter();
+
+                    // Ensure video container is ready for frames
+                    const videoStream = document.getElementById('video-stream');
+                    const placeholder = document.getElementById('video-placeholder');
+                    console.log('Video container setup - Stream display:', videoStream.style.display, 'Placeholder display:', placeholder.style.display);
+
+                    // Start polling for frame data instead of waiting for WebSocket events
+                    startFramePolling();
+                } else {
+                    showError('Failed to upload video');
+                    hideProgress();
+                }
+            } catch (error) {
+                console.error('Error uploading video:', error);
+                showError('Error uploading video');
+                hideProgress();
+            } finally {
+                showButtonLoading('upload-video', false);
+            }
+        }
+
+        function startFramePolling() {
+            console.log('🔄 Starting frame polling as alternative to WebSocket events');
+
+            if (framePollingInterval) {
+                clearInterval(framePollingInterval);
+            }
+
+            framePollingInterval = setInterval(async () => {
+                try {
+                    const response = await fetch('/api/latest_frame');
+                    if (response.ok) {
+                        const data = await response.json();
+                        console.log('📡 Received frame via polling:', data.frame_count);
+
+                        // Process the frame data same as WebSocket event
+                        processVideoFrame(data);
+                    }
+                } catch (error) {
+                    console.log('Frame polling error (normal during processing):', error.message);
+                }
+            }, 100); // Poll every 100ms
+        }
+
+        function stopFramePolling() {
+            if (framePollingInterval) {
+                clearInterval(framePollingInterval);
+                framePollingInterval = null;
+                console.log('🛑 Stopped frame polling');
+            }
+        }
+
+        function processVideoFrame(data) {
+            const videoStream = document.getElementById('video-stream');
+            const placeholder = document.getElementById('video-placeholder');
+            const detectionOverlay = document.getElementById('detection-overlay');
+
+            if (data.frame) {
+                console.log('✅ Processing polled frame:', data.frame_count, 'Size:', data.frame.length);
+
+                // Set the image source
+                videoStream.src = 'data:image/jpeg;base64,' + data.frame;
+                videoStream.style.display = 'block';
+                placeholder.style.display = 'none';
+                detectionOverlay.style.display = 'block';
+
+                console.log('✅ Video stream should now be visible via polling');
+            }
+
+            // Update detection count
+            if (data.detections) {
+                document.getElementById('detection-count').textContent = data.detections.length;
+            }
+
+            // Update statistics if provided
+            if (data.stats) {
+                updateStatsDisplay(data.stats);
+            }
+
+            // Update tracking statistics if provided
+            if (data.tracking_stats) {
+                updateTrackingDisplay(data.tracking_stats);
+            }
+
+            // Update video progress if available
+            if (data.video_progress) {
+                updateVideoProgress(data.video_progress);
+            }
+        }
+
+        async function uploadImage() {
+            const fileInput = document.getElementById('image-upload');
+            const file = fileInput.files[0];
+
+            if (!file) return;
+
+            if (!currentSession) {
+                showError('Please start a session first');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            try {
+                showButtonLoading('upload-image', true);
+                updateVideoStatus('Processing image...');
+
+                const response = await fetch('/api/upload_image', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                if (result.status === 'success') {
+                    // Stop any ongoing polling to prevent interference
+                    stopFramePolling();
+
+                    // Display processed image
+                    const videoStream = document.getElementById('video-stream');
+                    const placeholder = document.getElementById('video-placeholder');
+                    const detectionOverlay = document.getElementById('detection-overlay');
+
+                    videoStream.src = result.processed_image;
+                    videoStream.style.display = 'block';
+                    placeholder.style.display = 'none';
+                    detectionOverlay.style.display = 'block';
+
+                    console.log('✅ Image displayed, polling stopped to prevent interference');
+
+                    // Update detection info
+                    document.getElementById('detection-count').textContent = result.detections.length;
+                    document.getElementById('fps-counter').textContent = 'N/A';
+
+                    // Update statistics
+                    updateStatsDisplay(result.statistics);
+                    updateVideoStatus(`Image processed: ${result.detections.length} detections found`);
+
+                    showSuccess(`Image processed successfully! Found ${result.detections.length} detections.`);
+                } else {
+                    showError(result.error || 'Failed to process image');
+                }
+            } catch (error) {
+                console.error('Error uploading image:', error);
+                showError('Error processing image');
+            } finally {
+                showButtonLoading('upload-image', false);
+            }
+        }
+
+        // Video control functions
+        async function pauseVideo() {
+            try {
+                const response = await fetch('/api/video/pause', { method: 'POST' });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    videoPaused = true;
+                    updateVideoControlsUI();
+                    updateVideoStatus('Video processing paused');
+                } else {
+                    showError('Failed to pause video');
+                }
+            } catch (error) {
+                console.error('Error pausing video:', error);
+                showError('Error pausing video');
+            }
+        }
+
+        async function resumeVideo() {
+            try {
+                const response = await fetch('/api/video/resume', { method: 'POST' });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    videoPaused = false;
+                    updateVideoControlsUI();
+                    updateVideoStatus('Video processing resumed');
+                } else {
+                    showError('Failed to resume video');
+                }
+            } catch (error) {
+                console.error('Error resuming video:', error);
+                showError('Error resuming video');
+            }
+        }
+
+        async function stopVideo() {
+            try {
+                const response = await fetch('/api/video/stop', { method: 'POST' });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    videoProcessing = false;
+                    videoPaused = false;
+                    hideVideoControls();
+                    updateVideoStatus('Video processing stopped');
+
+                    // Stop polling when manually stopping video
+                    stopFramePolling();
+                } else {
+                    showError('Failed to stop video');
+                }
+            } catch (error) {
+                console.error('Error stopping video:', error);
+                showError('Error stopping video');
+            }
+        }
+
+        function showVideoControls() {
+            document.getElementById('video-controls').style.display = 'flex';
+            updateVideoControlsUI();
+        }
+
+        function hideVideoControls() {
+            document.getElementById('video-controls').style.display = 'none';
+        }
+
+        function updateVideoControlsUI() {
+            const pauseBtn = document.getElementById('pause-video-btn');
+            const resumeBtn = document.getElementById('resume-video-btn');
+
+            if (videoPaused) {
+                pauseBtn.style.display = 'none';
+                resumeBtn.style.display = 'inline-block';
+            } else {
+                pauseBtn.style.display = 'inline-block';
+                resumeBtn.style.display = 'none';
+            }
+        }
+
+        // UI update functions
+        function updateSessionUI(sessionActive) {
+            document.getElementById('start-session-btn').disabled = sessionActive;
+            document.getElementById('start-camera-btn').disabled = !sessionActive || cameraActive;
+            document.getElementById('stop-session-btn').disabled = !sessionActive;
+            document.getElementById('upload-video-btn').disabled = !sessionActive;
+            document.getElementById('upload-image-btn').disabled = !sessionActive;
+
+            // Model selector should only be enabled when session is not active
+            document.getElementById('model-selector').disabled = sessionActive;
+            document.getElementById('model-info-btn').disabled = sessionActive;
+
+            const sessionInfo = document.getElementById('session-info');
+            sessionInfo.style.display = sessionActive ? 'block' : 'none';
+        }
+
+        function updateCameraUI(cameraActive) {
+            document.getElementById('start-camera-btn').disabled = cameraActive;
+            document.getElementById('stop-camera-btn').disabled = !cameraActive;
+        }
+
+        function updateSessionInfo(text) {
+            document.getElementById('session-details').textContent = text;
+        }
+
+        function updateVideoStatus(status) {
+            document.getElementById('video-status').textContent = status;
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading-spinner').style.display = show ? 'block' : 'none';
+        }
+
+        function showButtonLoading(buttonId, show) {
+            const textElement = document.getElementById(`${buttonId}-text`);
+            const spinnerElement = document.getElementById(`${buttonId}-spinner`);
+
+            if (textElement && spinnerElement) {
+                textElement.style.display = show ? 'none' : 'inline';
+                spinnerElement.style.display = show ? 'inline-block' : 'none';
+            }
+        }
+
+        function showProgress(text, percentage = 0) {
+            const progressContainer = document.getElementById('processing-progress');
+            const progressText = document.getElementById('progress-text');
+            const progressBar = document.getElementById('progress-bar');
+            const progressPercentage = document.getElementById('progress-percentage');
+
+            progressContainer.style.display = 'block';
+            progressText.textContent = text;
+            progressBar.style.width = percentage + '%';
+            progressPercentage.textContent = Math.round(percentage) + '%';
+        }
+
+        function hideProgress() {
+            document.getElementById('processing-progress').style.display = 'none';
+        }
+
+        function updateVideoProgress(progress) {
+            if (progress && progress.percentage !== undefined) {
+                showProgress('Processing video...', progress.percentage);
+            }
+        }
+
+        function resetFrameCounter() {
+            frameCount = 0;
+            lastFrameTime = 0;
+            document.getElementById('detection-count').textContent = '0';
+            document.getElementById('fps-counter').textContent = '0';
+        }
+
+        function showError(message) {
+            // Create a simple error notification
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'fixed top-4 right-4 bg-red-500 text-white p-4 rounded-lg shadow-lg z-50';
+            errorDiv.innerHTML = `
+                <div class="flex items-center">
+                    <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                    </svg>
+                    <span>${message}</span>
+                    <button onclick="this.parentElement.parentElement.remove()" class="ml-2 text-white hover:text-gray-200">×</button>
+                </div>
+            `;
+            document.body.appendChild(errorDiv);
+
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                if (errorDiv.parentElement) {
+                    errorDiv.remove();
+                }
+            }, 5000);
+        }
+
+        function showSuccess(message) {
+            // Create a simple success notification
+            const successDiv = document.createElement('div');
+            successDiv.className = 'fixed top-4 right-4 bg-green-500 text-white p-4 rounded-lg shadow-lg z-50';
+            successDiv.innerHTML = `
+                <div class="flex items-center">
+                    <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                    </svg>
+                    <span>${message}</span>
+                    <button onclick="this.parentElement.parentElement.remove()" class="ml-2 text-white hover:text-gray-200">×</button>
+                </div>
+            `;
+            document.body.appendChild(successDiv);
+
+            // Auto remove after 3 seconds
+            setTimeout(() => {
+                if (successDiv.parentElement) {
+                    successDiv.remove();
+                }
+            }, 3000);
+        }
+
+        function updateStatsDisplay(stats) {
+            // Update main total
+            document.getElementById('total-fruits').textContent = stats.total_fruits || 0;
+
+            // Update all 6 categories
+            document.getElementById('empty-bunches').textContent = stats.empty_bunches || 0;
+            document.getElementById('underripe').textContent = stats.underripe || 0;
+            document.getElementById('abnormal-bunches').textContent = stats.abnormal_bunches || 0;
+            document.getElementById('ripe').textContent = stats.ripe || 0;
+            document.getElementById('unripe').textContent = stats.unripe || 0;
+            document.getElementById('overripe').textContent = stats.overripe || 0;
+
+            // Update percentages
+            document.getElementById('empty-bunches-percentage').textContent = (stats.empty_bunches_percentage || 0) + '%';
+            document.getElementById('underripe-percentage').textContent = (stats.underripe_percentage || 0) + '%';
+            document.getElementById('abnormal-bunches-percentage').textContent = (stats.abnormal_bunches_percentage || 0) + '%';
+            document.getElementById('ripe-percentage').textContent = (stats.ripe_percentage || 0) + '%';
+            document.getElementById('unripe-percentage').textContent = (stats.unripe_percentage || 0) + '%';
+            document.getElementById('overripe-percentage').textContent = (stats.overripe_percentage || 0) + '%';
+        }
+
+        function updateTrackingDisplay(trackingStats) {
+            console.log('Updating tracking display:', trackingStats);
+
+            // Update overlay counters
+            document.getElementById('detection-count').textContent = trackingStats.current_objects || 0;
+            document.getElementById('unique-count').textContent = trackingStats.total_unique_objects || 0;
+            document.getElementById('active-tracks').textContent = trackingStats.active_tracks || 0;
+
+            // Update demo sidebar statistics
+            document.getElementById('demo-current-count').textContent = trackingStats.current_objects || 0;
+            document.getElementById('demo-unique-count').textContent = trackingStats.total_unique_objects || 0;
+            document.getElementById('demo-active-count').textContent = trackingStats.active_tracks || 0;
+
+            // Update main dashboard total with unique objects
+            document.getElementById('total-fruits').textContent = trackingStats.total_unique_objects || 0;
+
+            // Update class breakdown if available
+            if (trackingStats.class_statistics) {
+                Object.keys(trackingStats.class_statistics).forEach(className => {
+                    const classData = trackingStats.class_statistics[className];
+
+                    // Map class names to display elements
+                    let elementId = null;
+                    switch(className) {
+                        case 'janjang_kosong':
+                            elementId = 'empty-bunches';
+                            break;
+                        case 'kurang_masak':
+                            elementId = 'underripe';
+                            break;
+                        case 'tbs_abnormal':
+                            elementId = 'abnormal-bunches';
+                            break;
+                        case 'tbs_masak':
+                            elementId = 'ripe';
+                            break;
+                        case 'tbs_mentah':
+                            elementId = 'unripe';
+                            break;
+                        case 'terlalu_masak':
+                            elementId = 'overripe';
+                            break;
+                    }
+
+                    if (elementId) {
+                        // Show total unique objects seen for each class
+                        const element = document.getElementById(elementId);
+                        if (element) {
+                            element.textContent = classData.total_seen || 0;
+                        }
+                    }
+                });
+            }
+        }
+
+        // Data loading functions
+        async function loadRecentRecords() {
+            try {
+                const response = await fetch('/api/recent_records');
+                const records = await response.json();
+
+                const container = document.getElementById('recent-records');
+                container.innerHTML = '';
+
+                records.forEach(record => {
+                    const li = document.createElement('li');
+                    li.className = 'p-3 bg-gray-50 rounded-lg transition-transform hover:bg-gray-100';
+
+                    // Session status color
+                    const statusColor = record.status_color === 'green' ? 'text-green-600 bg-green-100' :
+                                      record.status_color === 'orange' ? 'text-orange-600 bg-orange-100' :
+                                      'text-red-600 bg-red-100';
+
+                    // Format datetime
+                    const startTime = new Date(record.start_time).toLocaleString();
+                    const endTime = record.end_time ? new Date(record.end_time).toLocaleString() : 'N/A';
+
+                    li.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <p class="font-medium text-sm">${record.task_name}</p>
+                                <p class="text-xs text-gray-500">Total: ${record.total_fruits} fruits</p>
+                            </div>
+                            <span class="px-2 py-1 rounded-full text-xs font-medium ${statusColor}">
+                                ${record.session_status} ${record.session_percentage}%
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-xs">
+                            <div class="text-center">
+                                <div class="font-medium text-gray-600">${record.empty_bunches}</div>
+                                <div class="text-gray-400">Empty</div>
+                            </div>
+                            <div class="text-center">
+                                <div class="font-medium text-orange-600">${record.underripe}</div>
+                                <div class="text-gray-400">Under</div>
+                            </div>
+                            <div class="text-center">
+                                <div class="font-medium text-purple-600">${record.abnormal_bunches}</div>
+                                <div class="text-gray-400">Abnormal</div>
+                            </div>
+                            <div class="text-center">
+                                <div class="font-medium text-green-600">${record.ripe}</div>
+                                <div class="text-gray-400">Ripe</div>
+                            </div>
+                            <div class="text-center">
+                                <div class="font-medium text-yellow-600">${record.unripe}</div>
+                                <div class="text-gray-400">Unripe</div>
+                            </div>
+                            <div class="text-center">
+                                <div class="font-medium text-red-600">${record.overripe}</div>
+                                <div class="text-gray-400">Over</div>
+                            </div>
+                        </div>
+                        <div class="text-xs text-gray-400 mt-2 border-t pt-2">
+                            <div>Started: ${startTime}</div>
+                            <div>Ended: ${endTime}</div>
+                        </div>
+                    `;
+                    container.appendChild(li);
+                });
+            } catch (error) {
+                console.error('Error loading recent records:', error);
+            }
+        }
+
+        async function loadAllRecords(search = '', date = '') {
+            try {
+                const params = new URLSearchParams();
+                if (search) params.append('search', search);
+                if (date) params.append('date', date);
+
+                const response = await fetch(`/api/all_records?${params}`);
+                const records = await response.json();
+
+                const tbody = document.getElementById('records-table-body');
+                if (!tbody) {
+                    console.log('records-table-body not found - probably not on records page');
+                    return;
+                }
+                tbody.innerHTML = '';
+
+                records.forEach(record => {
+                    const tr = document.createElement('tr');
+
+                    let statusBadge = '';
+                    if (record.status === 'completed') {
+                        statusBadge = '<span class="badge badge-success">Processed</span>';
+                    } else if (record.status === 'processing') {
+                        statusBadge = '<span class="badge badge-warning">Processing</span>';
+                    } else {
+                        statusBadge = '<span class="badge badge-processing">Active</span>';
+                    }
+
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap">${record.task_name}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${record.identification_date}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${statusBadge}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${record.total_fruits}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${record.underripe_percentage}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${record.ripe_percentage}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${record.overripe_percentage}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${record.empty_skewers}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <button class="text-indigo-600 hover:underline">View Records</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                console.error('Error loading records:', error);
+            }
+        }
+
+        async function updateStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                updateStatsDisplay(stats);
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        function searchRecords() {
+            const search = document.getElementById('search-input').value;
+            const date = document.getElementById('date-filter').value;
+            loadAllRecords(search, date);
+        }
+
+        function resetSearch() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('date-filter').value = '';
+            loadAllRecords();
+        }
+
+        // ============================================================================
+        // MODEL MANAGEMENT FUNCTIONS (NEW - Model Selection Feature)
+        // ============================================================================
+
+        async function loadAvailableModels() {
+            try {
+                console.log('[MODEL] Starting to load available models...');
+
+                // Check if selector exists
+                const selector = document.getElementById('model-selector');
+                if (!selector) {
+                    console.error('[MODEL] ERROR: model-selector element not found!');
+                    return;
+                }
+
+                console.log('[MODEL] Model selector found, making API call...');
+                const response = await fetch('/api/models');
+                console.log('[MODEL] API response status:', response.status);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                console.log('[MODEL] API response data:', data);
+
+                if (data.status === 'success') {
+                    availableModels = data.models;
+                    console.log('[MODEL] Models data loaded, calling populateModelSelector...');
+                    populateModelSelector(data.models, data.default_model);
+                    console.log('[MODEL] Successfully loaded', data.total_count, 'models');
+                } else {
+                    console.error('[MODEL] API returned error:', data.message);
+                    selector.innerHTML = '<option value="">No models available</option>';
+                }
+            } catch (error) {
+                console.error('[MODEL] Exception in loadAvailableModels:', error);
+                const selector = document.getElementById('model-selector');
+                if (selector) {
+                    selector.innerHTML = '<option value="">Error loading models</option>';
+                }
+            }
+        }
+
+        function populateModelSelector(models, defaultModel) {
+            console.log('[MODEL] populateModelSelector called with', models.length, 'models');
+            console.log('[MODEL] Models:', models);
+            console.log('[MODEL] Default model:', defaultModel);
+
+            const selector = document.getElementById('model-selector');
+            if (!selector) {
+                console.error('[MODEL] ERROR: Selector not found in populateModelSelector!');
+                return;
+            }
+
+            console.log('[MODEL] Clearing selector and adding options...');
+            selector.innerHTML = '';
+
+            // Add default option
+            const defaultOption = document.createElement('option');
+            defaultOption.value = '';
+            defaultOption.textContent = 'Use System Default';
+            selector.appendChild(defaultOption);
+            console.log('[MODEL] Added default option');
+
+            // Add models
+            models.forEach((model, index) => {
+                console.log(`[MODEL] Adding model ${index + 1}:`, model.name);
+                const option = document.createElement('option');
+                option.value = model.file_name;
+                option.textContent = `${model.name} (${model.speed}, ${model.accuracy})`;
+
+                // Mark palm-specific models
+                if (model.is_palm_specific) {
+                    option.textContent += ' ⭐';
+                }
+
+                // Select default model
+                if (model.file_name === defaultModel) {
+                    option.selected = true;
+                    console.log('[MODEL] Selected default model:', model.name);
+                }
+
+                selector.appendChild(option);
+            });
+
+            console.log('[MODEL] Final selector innerHTML:', selector.innerHTML);
+            console.log('[MODEL] Model selector populated successfully with', models.length, 'models');
+        }
+
+        function updateModelInfo() {
+            const selector = document.getElementById('model-selector');
+            const selectedModelName = selector.value;
+
+            if (selectedModelName) {
+                const model = availableModels.find(m => m.file_name === selectedModelName);
+                if (model) {
+                    selectedModel = model;
+                    console.log('[MODEL] Selected model:', model.name);
+                } else {
+                    selectedModel = null;
+                }
+            } else {
+                selectedModel = null;
+                console.log('[MODEL] Using system default model');
+            }
+        }
+
+        function showModelInfo() {
+            const selector = document.getElementById('model-selector');
+            const selectedModelName = selector.value;
+
+            let model = null;
+            if (selectedModelName) {
+                model = availableModels.find(m => m.file_name === selectedModelName);
+            }
+
+            if (model) {
+                const info = `
+Model: ${model.name}
+Type: ${model.type}
+Accuracy: ${model.accuracy}
+Speed: ${model.speed}
+Size: ${model.file_size}
+Palm Specific: ${model.is_palm_specific ? 'Yes' : 'No'}
+Recommended for: ${model.recommended_for}
+
+Description: ${model.description}
+                `;
+                alert(info);
+            } else {
+                alert('Model Information:\n\nUsing system default model selection.\nThe system will automatically choose the best available model.');
+            }
+        }
+
+        // ============================================================================
+
+        // Refresh data periodically
+        setInterval(() => {
+            if (!cameraActive) {
+                updateStats();
+            }
+            loadRecentRecords();
+        }, 5000);
+    </script>
+
+</body>
+</html>
